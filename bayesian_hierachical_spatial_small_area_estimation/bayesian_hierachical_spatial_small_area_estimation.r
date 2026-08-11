@@ -12,9 +12,9 @@ library(tibble)
 library(purrr)
 library(RColorBrewer)
 
-# ===============================
+
 # 1. USER SETTINGS
-# ===============================
+
 
 input_csv <- "~/Documents/Yellow_Fever/csv_06/inputs/yellow_fever_covariates06.csv"
 counties_shp <- "~/Documents/Yellow_Fever/inputs/counties.gpkg"
@@ -27,9 +27,9 @@ county_shp_col <- "county"
 
 lulc_reference_class <- "Agriculture"
 
-# ===============================
+
 # 2. VARIABLES TO EXCLUDE FROM MODELLING
-# ===============================
+
 
 
 vars_exclude_from_model <- c("EVI", "MIR")
@@ -41,9 +41,9 @@ dir.create(scenario_dir, showWarnings = FALSE, recursive = TRUE)
 
 graph_file <- file.path(scenario_dir, "kenya_counties.graph")
 
-# ===============================
+
 # 3. LOAD DATA
-# ===============================
+
 
 df <- read_csv(input_csv, show_col_types = FALSE)
 counties <- st_read(counties_shp, quiet = TRUE)
@@ -57,9 +57,9 @@ names(counties) <- names(counties) %>%
   str_trim() %>%
   str_to_lower()
 
-# ===============================
+
 # 4. STANDARDISE EXPECTED COLUMN NAMES
-# ===============================
+
 
 df <- df %>%
   rename(
@@ -78,9 +78,9 @@ df <- df %>%
     MIR = any_of(c("mir", "MIR"))
   )
 
-# ===============================
+
 # 5. CLEAN COUNTY NAMES
-# ===============================
+
 
 clean_county <- function(x) {
   x %>%
@@ -99,9 +99,9 @@ counties <- counties %>%
     county_clean = clean_county(county)
   )
 
-# ===============================
+
 # 6. JOIN DATA TO SHAPEFILE
-# ===============================
+
 
 counties <- counties %>%
   arrange(county_clean) %>%
@@ -125,9 +125,9 @@ if (nrow(unmatched) > 0) {
 county_df <- county_df %>%
   arrange(county_id)
 
-# ===============================
+
 # 7. PREPARE COVARIATES
-# ===============================
+
 
 county_df <- county_df %>%
   mutate(
@@ -154,9 +154,9 @@ county_df <- county_df %>%
     )
   )
 
-# ===============================
+
 # 8. CREATE SPATIAL GRAPH
-# ===============================
+
 
 counties_model_base <- counties %>%
   filter(county_id %in% county_df$county_id) %>%
@@ -170,25 +170,25 @@ model_lookup <- counties_model_base %>%
 nb <- poly2nb(counties_model_base, queen = TRUE)
 nb2INLA(graph_file, nb)
 
-# ===============================
+
 # 9. MODEL DATA
-# ===============================
+
 
 model_df <- county_df %>%
   left_join(model_lookup, by = "county_clean") %>%
   arrange(model_county_id)
 
-# ===============================
+
 # 10. COUNTY LABEL POINTS
-# ===============================
+
 
 label_points <- counties_model_base %>%
   st_point_on_surface() %>%
   mutate(label = county)
 
-# ===============================
+
 # 11. VARIABLE DEFINITIONS
-# ===============================
+
 
 raw_numeric_vars <- c(
   "mean_population_density",
@@ -260,9 +260,9 @@ print(vars_exclude_from_model)
 cat("\nVariables included in modelling:\n")
 print(raw_vars_to_use)
 
-# ===============================
+
 # 12. FINAL MODEL DATA FILTER
-# ===============================
+
 
 required_model_cols <- c(
   "yf_occurrence",
@@ -281,9 +281,9 @@ if (sum(model_df$yf_occurrence) < 2) {
   stop("Fewer than 2 positive counties. Model cannot be fitted reliably.")
 }
 
-# ===============================
+
 # 13. MAP HELPER WITH COUNTY LABELS
-# ===============================
+
 
 plot_county_attribute_map <- function(map_data, fill_col, title, output_file, binary = FALSE) {
   
@@ -336,9 +336,9 @@ plot_county_attribute_map <- function(map_data, fill_col, title, output_file, bi
   return(p)
 }
 
-# ===============================
+
 # 14. ATTRIBUTE MAPS
-# ===============================
+
 
 attribute_titles <- c(
   "Yellow Fever Occurrence",
@@ -373,9 +373,9 @@ for (att in names(attribute_titles)) {
   )
 }
 
-# ===============================
+
 # 15. CORRELATION HEATMAP FUNCTION
-# ===============================
+
 
 plot_correlation_heatmap <- function(data, vars, label_lookup, output_prefix, title) {
   
@@ -465,9 +465,9 @@ plot_correlation_heatmap <- function(data, vars, label_lookup, output_prefix, ti
   return(cor_plot)
 }
 
-# ===============================
+
 # 16. CORRELATION HEATMAPS
-# ===============================
+
 
 cor_vars_all <- raw_numeric_vars
 
@@ -492,9 +492,9 @@ plot_correlation_heatmap(
   title = "Correlation Matrix of Yellow Fever Covariates Excluding EVI and MIR"
 )
 
-# ===============================
+
 # 17. FIT BAYESIAN SPATIAL MODEL
-# ===============================
+
 
 fixed_terms <- paste(model_vars_to_use, collapse = " + ")
 
@@ -529,9 +529,9 @@ model_yf <- inla(
   )
 )
 
-# ===============================
+
 # 18. EXTRACT POSTERIOR RISKS
-# ===============================
+
 
 predictions <- model_df %>%
   mutate(
@@ -554,9 +554,8 @@ write_csv(
   file.path(scenario_dir, paste0("posterior_predictions_", occurrence_col, ".csv"))
 )
 
-# ===============================
 # 19. EXPORT MODEL SUMMARIES
-# ===============================
+
 
 fixed_effects <- as.data.frame(model_yf$summary.fixed) %>%
   rownames_to_column("covariate") %>%
@@ -598,9 +597,9 @@ write_csv(
   file.path(scenario_dir, paste0("model_metrics_", occurrence_col, ".csv"))
 )
 
-# ===============================
+
 # 20. POSTERIOR COVARIATE EFFECTS PLOT
-# ===============================
+
 
 effect_label_lookup <- model_var_lookup %>%
   select(model_var, clean_label)
@@ -655,9 +654,9 @@ ggsave(
   dpi = 300
 )
 
-# ===============================
+
 # 21. RISK MAP AND CREDIBLE INTERVAL MAP
-# ===============================
+
 
 map_df <- counties_model_base %>%
   left_join(
@@ -739,9 +738,9 @@ ggsave(
   dpi = 300
 )
 
-# ===============================
+
 # 22. PRINT OUTPUTS
-# ===============================
+
 
 cat("\n========================================\n")
 cat("BAYESIAN SPATIAL MODEL SUMMARY\n")
